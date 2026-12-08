@@ -1,0 +1,10 @@
+2026-12-09T09:00:00Z INFO fixture=synthetic stand=demo-01 scenario=uart-handshake
+2026-12-09T09:00:01Z INFO firmware_manifest uart_baud=115200 data_bits=8 parity=none stop_bits=1
+2026-12-09T09:00:02Z INFO collector serial_port=/dev/ttyUSB0 uart_baud=9600 framing=8N1
+2026-12-09T09:00:02Z INFO serial port opened successfully
+2026-12-09T09:00:03Z INFO TX handshake=PING expected=PONG timeout_ms=1000
+2026-12-09T09:00:04Z WARNING RX invalid frame bytes=3 attempt=1
+2026-12-09T09:00:06Z WARNING RX invalid frame bytes=2 attempt=2
+2026-12-09T09:00:08Z ERROR UART_HANDSHAKE_TIMEOUT expected=PONG valid_frames=0 attempts=3
+2026-12-09T09:00:08Z ERROR test_uart_handshake FAILED
+2026-12-09T09:00:08Z INFO summary: 1 failed, 4 passed

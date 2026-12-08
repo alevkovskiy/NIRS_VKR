@@ -11,7 +11,7 @@
 
 - `.github/workflows/portal.yml`: проверки PostgreSQL, миграций, API и клиента,
   сборка образа портала, небольшой XML-отчёт. Автоматически запускается при push
-  в main/codex/** и pull request, также поддерживает ручной запуск с сайта.
+  в любую ветку и при pull request в main, также поддерживает ручной запуск с сайта.
 - `.github/workflows/aurora.yml`: ручная сборка ARM64 RPM через Aurora BT на стандартном GitHub runner.
 - `.github/workflows/deploy.yml`: необязательная ручная доставка на существующий
   сервер с меткой `nirs-deploy`; без такого сервера запускать его не нужно.

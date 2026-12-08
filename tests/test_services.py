@@ -200,3 +200,32 @@ def test_analysis_keeps_test_summary_before_database_shutdown_errors():
     assert "8 contract test groups passed" in excerpt
     assert "ERROR: violates foreign key" in excerpt
     assert len(excerpt) < 3000
+
+
+def test_stand_log_keeps_baud_rates_and_failure_in_model_context():
+    from pathlib import Path
+
+    from schemas.chats import TextAttachment
+    from services.chats import attachment_excerpt
+
+    path = Path(__file__).resolve().parents[1] / "docs/demo/stand_uart_timeout.log"
+    attachment = TextAttachment(name=path.name, text=path.read_text(encoding="utf-8"))
+    excerpt = attachment_excerpt(attachment, budget=800)
+
+    assert "uart_baud=115200" in excerpt
+    assert "uart_baud=9600" in excerpt
+    assert "UART_HANDSHAKE_TIMEOUT" in excerpt
+    assert "1 failed, 4 passed" in excerpt
+
+
+@pytest.mark.parametrize("extension", ["log", "txt", "json", "csv"])
+def test_log_attachment_without_question_uses_default_prompt(extension):
+    from schemas.chats import MessageCreate
+
+    message = MessageCreate(
+        attachment={"name": f"stand.{extension}", "text": "UART_HANDSHAKE_TIMEOUT"}
+    )
+
+    assert message.content == (
+        "Проанализируй приложенный файл и кратко объясни результат."
+    )
