@@ -16,6 +16,7 @@ STATUS = {
     "requested": "queued",
     "waiting": "queued",
     "pending": "queued",
+    "action_required": "queued",
     "in_progress": "in_progress",
     "completed": "completed",
 }
@@ -67,7 +68,9 @@ def sync_run(db: Session, run: Run, github: GitHubClient) -> Run:
     expected_path = f".github/workflows/{workflow_file}"
     if build.get("path", "").split("@", 1)[0] != expected_path:
         raise HTTPException(502, "GitHub вернул запуск другого процесса сборки.")
-    if build.get("head_branch") != branch.removeprefix("refs/heads/"):
+    if run.user_id is not None and build.get("head_branch") != branch.removeprefix(
+        "refs/heads/"
+    ):
         raise HTTPException(502, "GitHub вернул запуск другой ветки.")
     if request_id and build.get("display_title") != f"NIRS {request_id}":
         # GitHub can return the workflow's default title before evaluating run-name.
@@ -92,9 +95,20 @@ def sync_run(db: Session, run: Run, github: GitHubClient) -> Run:
         .with_for_update()
         .execution_options(populate_existing=True)
     )
+    external_updated_at = parsed_date(build.get("updated_at"))
+    if (
+        run.user_id is None
+        and external_updated_at
+        and run.external_updated_at
+        and external_updated_at < run.external_updated_at
+    ):
+        db.commit()
+        return run
+    if run.user_id is None and external_updated_at:
+        run.external_updated_at = external_updated_at
     run.external_run_id = external_id
     run.submission_error = None
-    if run.status != "completed":
+    if run.user_id is None or run.status != "completed":
         status = STATUS.get(build.get("status"))
         if status is None:
             raise HTTPException(502, "GitHub вернул неизвестный статус запуска.")
@@ -172,6 +186,7 @@ def serialize_run(db: Session, run: Run, full: bool = True) -> dict:
         "branch",
         "commit_sha",
         "submission_error",
+        "source_event",
     )
     result = {field: getattr(run, field) for field in fields}
     result["pipeline_name"] = pipeline.name

@@ -23,6 +23,9 @@ class Settings(BaseSettings):
         default=SecretStr(""), validation_alias="GH_ACTIONS_TOKEN"
     )
 
+    github_sync_interval: int = Field(default=300, ge=0)
+    portal_rollback_enabled: bool = False
+
     @property
     def github_configured(self) -> bool:
         return bool(

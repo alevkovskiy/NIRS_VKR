@@ -37,7 +37,12 @@ def summary(pipeline):
 
 @router.get("/api/pipelines", response_model=list[PipelineRead])
 def pipelines(db: Db, user: CurrentUser):
-    return [summary(p) for p in db.scalars(select(Pipeline).order_by(Pipeline.id))]
+    return [
+        summary(p)
+        for p in db.scalars(
+            select(Pipeline).where(Pipeline.launch_enabled).order_by(Pipeline.id)
+        )
+    ]
 
 
 @router.get("/api/pipelines/{pipeline_id}", response_model=PipelineRead)
@@ -54,6 +59,8 @@ def start(
     idempotency_key: Annotated[str | None, Header(max_length=64, min_length=8)] = None,
 ):
     pipeline = get_pipeline(db, pipeline_id)
+    if not pipeline.launch_enabled or pipeline.workflow_file == "deploy.yml":
+        raise HTTPException(403, "Этот workflow нельзя запустить из каталога.")
     owner_id = user.id
     branch = data.branch or pipeline.default_branch
     if idempotency_key:

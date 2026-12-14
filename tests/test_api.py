@@ -392,3 +392,69 @@ def test_unconfigured_github_creates_no_fake_run(client, session, monkeypatch):
     response = client.post(f"/pipelines/{pipeline.id}/start", headers=headers, json={})
     assert response.status_code == 503
     assert list(session.scalars(select(Run))) == []
+
+
+def test_imported_push_is_deduplicated_and_analyzable_by_operator(
+    client, session, monkeypatch
+):
+    from services.action_history import import_runs
+
+    operator = account(client)
+    other = account(client, "other@example.com")
+    session.scalar(
+        select(User).where(User.email == "owner@example.com")
+    ).is_operator = True
+    session.commit()
+
+    fake = FakeGitHub()
+    fake.request_id = "unused-for-push"
+    push = {
+        **fake.build(601),
+        "display_title": "Portal CI — main",
+        "event": "push",
+        "created_at": "2026-11-13T10:00:00Z",
+    }
+    import_runs(session, iter([push]))
+    import_runs(session, iter([push]))
+    assert len(list(session.scalars(select(Run)))) == 1
+
+    monkeypatch.setattr("routers.runs.get_github", lambda: fake)
+    monkeypatch.setattr("services.chats.get_github", lambda: fake)
+    assert client.get("/api/runs", headers=other).json() == []
+    run = client.get("/api/runs", headers=operator).json()[0]
+    assert run["source_event"] == "push"
+    assert client.get("/api/pipelines", headers=operator).json() == []
+    launch = client.post(
+        f"/pipelines/{run['pipeline_id']}/start", headers=operator, json={}
+    )
+    assert launch.status_code == 403
+    response = client.get(f"/api/runs/{run['id']}", headers=operator)
+    assert response.status_code == 200
+    assert response.json()["artifacts"][0]["name"] == "test-report"
+    assert response.json()["jobs"][0]["name"] == "Compile"
+    assert client.get(f"/api/runs/{run['id']}", headers=other).status_code == 404
+    assert (
+        client.post(f"/api/runs/{run['id']}/analysis", headers=operator).status_code
+        == 201
+    )
+
+
+def test_rollback_requires_operator_and_submits_workflow(client, session, monkeypatch):
+    from config import get_settings
+
+    headers = account(client)
+    enabled = get_settings().model_copy(update={"portal_rollback_enabled": True})
+    monkeypatch.setattr("routers.system.get_settings", lambda: enabled)
+
+    assert client.post("/api/system/rollback", headers=headers).status_code == 403
+    session.scalar(select(User)).is_operator = True
+    session.commit()
+
+    class RollbackGitHub:
+        def rollback_portal(self):
+            return {"workflow_run_id": 152}
+
+    monkeypatch.setattr("routers.system.get_github", RollbackGitHub)
+    response = client.post("/api/system/rollback", headers=headers)
+    assert response.status_code == 202
+    assert response.json()["actions_url"].endswith("/actions/runs/152")

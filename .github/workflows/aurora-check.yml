@@ -1,0 +1,17 @@
+name: Aurora client checks
+on:
+  push:
+    paths: ['aurora_client/**']
+  pull_request:
+    branches: [main]
+    paths: ['aurora_client/**']
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node aurora_client/tests/contract.test.cjs

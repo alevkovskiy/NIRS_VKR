@@ -32,7 +32,11 @@ class Run(Base):
     )
     id: Mapped[int] = mapped_column(primary_key=True)
     pipeline_id: Mapped[int] = mapped_column(ForeignKey("pipelines.id"), index=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
+    source_event: Mapped[str | None] = mapped_column(String(64))
+    external_updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
     external_run_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
     request_id: Mapped[str | None] = mapped_column(String(36), unique=True)
     idempotency_key: Mapped[str | None] = mapped_column(String(64))

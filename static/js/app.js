@@ -284,19 +284,29 @@ async function pipeline() {
 async function runs() {
   const params = new URLSearchParams(location.search);
   $('#pipeline-id').value = params.get('pipeline_id') || ''; $('#result').value = params.get('result') || '';
+  const pageSize = 200;
+  let offset = Math.max(0, Number.parseInt(params.get('offset'), 10) || 0);
   const refresh = () => load($('#run-list'), async () => {
-    const search = query({ pipeline_id: $('#pipeline-id').value.trim(), result: $('#result').value });
+    const search = query({ pipeline_id: $('#pipeline-id').value.trim(), result: $('#result').value, offset: offset || '' });
     history.replaceState(null, '', `/runs${search}`);
-    list($('#run-list'), collection(await request(api.runs + search)), 'run');
+    const entries = collection(await request(api.runs + search));
+    list($('#run-list'), entries, 'run');
+    $('#older-runs').hidden = entries.length < pageSize;
+    $('#newer-runs').hidden = offset === 0;
   });
-  $('#run-filters').addEventListener('submit', (event) => { event.preventDefault(); clearNotice(); void refresh(); }); await refresh();
+  $('#older-runs').addEventListener('click', () => { offset += pageSize; void refresh(); });
+  $('#newer-runs').addEventListener('click', () => { offset = Math.max(0, offset - pageSize); void refresh(); });
+  $('#run-filters').addEventListener('submit', (event) => {
+    event.preventDefault(); clearNotice(); offset = 0; void refresh();
+  });
+  await refresh();
 }
 async function run() {
   const id = routeId(); let timer; let stopped = false;
   function render(result) {
     if (!Array.isArray(result.jobs)) throw new Error('В ответе сервера отсутствует список jobs.');
     title(result.name || `Запуск #${id}`);
-    details($('#run-info'), [['Запуск', result.id ?? id], ['Пайплайн', result.pipeline_name || result.pipeline_id], ['Статус', badge(result.result || result.status)], ['Начало', date(result.started_at || result.created_at)], ['Завершение', date(result.finished_at)], ['Ветка', result.branch], ['Коммит', result.commit_sha]]);
+    details($('#run-info'), [['Запуск', result.id ?? id], ['Пайплайн', result.pipeline_name || result.pipeline_id], ['Статус', badge(result.result || result.status)], ['Начало', date(result.started_at || result.created_at)], ['Завершение', date(result.finished_at)], ['Ветка', result.branch], ['Коммит', result.commit_sha], ['Событие GitHub', result.source_event || 'Запуск из портала']]);
     list($('#job-list'), result.jobs, 'job');
     if (result.submission_error) notice(result.submission_error);
     renderArtifacts(result.artifacts || []);
@@ -349,6 +359,27 @@ async function connectionStatus() {
   document.querySelectorAll('.connection').forEach((item) => {
     item.replaceChildren(document.createTextNode(result.github.configured ? 'GitHub подключён' : 'GitHub не подключён'));
   });
+  const deployment = $('#deployment');
+  if (deployment && result.rollback_available) {
+    deployment.hidden = false;
+    const dialog = $('#rollback-confirm');
+    $('#rollback-portal').addEventListener('click', () => {
+      dialog.returnValue = '';
+      dialog.showModal();
+    });
+    dialog.addEventListener('close', () => {
+      if (dialog.returnValue !== 'rollback') return;
+      void busy($('#rollback-portal'), async () => {
+        const response = await request('/api/system/rollback', { method: 'POST' });
+        const message = response.submission_unknown
+          ? 'Ответ GitHub потерялся. Проверьте Actions перед повторным запуском. '
+          : 'Запрос на откат передан. ';
+        const link = el('a', '', 'Проверить в GitHub Actions');
+        link.href = response.actions_url;
+        $('#rollback-result').replaceChildren(document.createTextNode(message), link);
+      }, 'Отправляем…');
+    });
+  }
   if ($('#integration-status')) {
     $('#integration-status').textContent = `${result.ollama.model}: ${result.ollama.available ? 'доступна' : 'недоступна'} · GitHub Actions: ${result.github.configured ? 'настроен' : 'ожидает настройки'}`;
   }

@@ -2,6 +2,12 @@ name: Deploy portal
 # Optional deployment on an existing server; no cloud subscription is created.
 on:
   workflow_dispatch:
+    inputs:
+      operation:
+        description: Production operation
+        type: choice
+        options: [deploy, rollback]
+        default: deploy
 permissions:
   contents: read
 concurrency:
@@ -9,6 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     # Register a trusted server with these labels before using this workflow.
     runs-on: [self-hosted, linux, x64, nirs-deploy]
     environment: production
@@ -18,12 +25,17 @@ jobs:
         with:
           persist-credentials: false
       - name: Build release
+        if: inputs.operation == 'deploy'
         run: |
           docker build -t "$PORTAL_IMAGE" .
           docker save "$PORTAL_IMAGE" -o "$RUNNER_TEMP/nirs-portal.tar"
         env:
           PORTAL_IMAGE: nirs-portal:${{ github.sha }}
       - name: Back up and deploy
+        if: inputs.operation == 'deploy'
         run: bash scripts/deploy.sh "$RUNNER_TEMP/nirs-portal.tar" /opt/nirs-portal/.env
         env:
           PORTAL_IMAGE: nirs-portal:${{ github.sha }}
+      - name: Roll back to a known healthy image
+        if: inputs.operation == 'rollback'
+        run: bash scripts/rollback.sh /opt/nirs-portal/.env
