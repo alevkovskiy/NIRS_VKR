@@ -133,6 +133,24 @@ class GitHubClient:
                 return None
         return None
 
+    def repository_runs(self) -> Iterator[dict]:
+        page = 1
+        while True:
+            runs = self.request(
+                "GET", "actions/runs", params={"per_page": 100, "page": page}
+            ).get("workflow_runs", [])
+            yield from runs
+            if len(runs) < 100:
+                return
+            page += 1
+
+    def rollback_portal(self) -> dict:
+        return self.request(
+            "POST",
+            "actions/workflows/deploy.yml/dispatches",
+            json={"ref": "main", "inputs": {"operation": "rollback"}},
+        )
+
     def build(self, run_id: int) -> dict:
         return self.request("GET", f"actions/runs/{run_id}")
 

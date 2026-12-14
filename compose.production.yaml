@@ -9,6 +9,8 @@ x-app: &app
     GH_OWNER: ${GH_OWNER:-alevkovskiy}
     GH_REPO: ${GH_REPO:-NIRS_VKR}
     GH_ACTIONS_TOKEN: ${GH_ACTIONS_TOKEN:-}
+    GITHUB_SYNC_INTERVAL: ${GITHUB_SYNC_INTERVAL:-300}
+    PORTAL_ROLLBACK_ENABLED: ${PORTAL_ROLLBACK_ENABLED:-false}
   depends_on:
     db:
       condition: service_healthy

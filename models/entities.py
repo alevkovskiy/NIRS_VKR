@@ -21,6 +21,7 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(320), unique=True)
     password_hash: Mapped[str] = mapped_column(String(512))
+    is_operator: Mapped[bool] = mapped_column(server_default="false")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -33,6 +34,7 @@ class Pipeline(Base):
     description: Mapped[str] = mapped_column(Text, default="")
     # One GitHub repository is configured on the server.
     workflow_file: Mapped[str] = mapped_column(String(255), unique=True)
+    launch_enabled: Mapped[bool] = mapped_column(server_default="true")
     default_branch: Mapped[str] = mapped_column(String(255), default="main")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

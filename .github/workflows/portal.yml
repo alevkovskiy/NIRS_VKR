@@ -3,8 +3,10 @@ run-name: ${{ inputs.portal_request_id && format('NIRS {0}', inputs.portal_reque
 on:
   push:
     branches: ['**']
+    paths-ignore: ['aurora_client/**']
   pull_request:
     branches: [main]
+    paths-ignore: ['aurora_client/**']
   workflow_dispatch:
     inputs:
       portal_request_id:
@@ -61,7 +63,7 @@ jobs:
           node aurora_client/tests/contract.test.cjs
           node --check static/js/app.js
           node --check static/js/api.js
-          bash -n scripts/build-aurora.sh scripts/build-aurora-bt.sh scripts/deploy.sh
+          bash -n scripts/build-aurora.sh scripts/build-aurora-bt.sh scripts/deploy.sh scripts/rollback.sh
           python -m py_compile scripts/check-aurora-live.py
       - name: Build portal image
         run: docker build -t nirs-portal:${{ github.sha }} .

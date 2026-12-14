@@ -5,7 +5,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import select
 
 from config import BASE_DIR
-from crud.access import owned_run
+from crud.access import owned_run, visible_runs
 from models import Chat, Run
 from models.enums import RunResult
 from schemas.responses import IdRead, RunRead, RunSummary
@@ -35,8 +35,9 @@ def runs(
     user: CurrentUser,
     pipeline_id: Annotated[int | None, Query(gt=0)] = None,
     result: RunResult | None = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
-    statement = select(Run).where(Run.user_id == user.id)
+    statement = select(Run).where(visible_runs(user.id))
     if pipeline_id is not None:
         statement = statement.where(Run.pipeline_id == pipeline_id)
     if result is not None:
@@ -44,7 +45,9 @@ def runs(
     return [
         serialize_run(db, r, full=False)
         for r in db.scalars(
-            statement.order_by(Run.created_at.desc(), Run.id.desc()).limit(200)
+            statement.order_by(Run.created_at.desc(), Run.id.desc())
+            .offset(offset)
+            .limit(200)
         )
     ]
 
@@ -53,7 +56,7 @@ def runs(
 @router.get("/api/runs/{run_id}/status", response_model=RunRead)
 def run_detail(run_id: int, db: Db, user: CurrentUser):
     run = owned_run(db, run_id, user.id)
-    if run.status not in ("completed", "submission_failed"):
+    if run.user_id is None or run.status not in {"completed", "submission_failed"}:
         run = sync_run(db, run, get_github())
     return serialize_run(db, run)
 
@@ -67,7 +70,7 @@ def analyze(
 ):
     owner_id = user.id
     run = owned_run(db, run_id, owner_id)
-    if run.status not in ("completed", "submission_failed"):
+    if run.user_id is None or run.status not in {"completed", "submission_failed"}:
         run = sync_run(db, run, get_github())
     if run.status in ("pending", "queued", "in_progress"):
         raise HTTPException(

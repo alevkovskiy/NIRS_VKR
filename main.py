@@ -1,10 +1,13 @@
+import asyncio
+from contextlib import asynccontextmanager, suppress
+
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from config import BASE_DIR
+from config import BASE_DIR, get_settings
 from database import get_engine
 from routers.auth import router as auth_router
 from routers.chats import router as chats_router
@@ -12,8 +15,25 @@ from routers.jobs import router as jobs_router
 from routers.pipelines import router as pipelines_router
 from routers.runs import router as runs_router
 from routers.system import router as system_router
+from services.action_history import sync_action_history
 
-app = FastAPI(title="NIRS — сборки мобильного клиента")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    settings = get_settings()
+    task = None
+    if settings.github_configured and settings.github_sync_interval:
+        task = asyncio.create_task(sync_action_history())
+    try:
+        yield
+    finally:
+        if task:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+
+
+app = FastAPI(title="NIRS — сборки мобильного клиента", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 app.include_router(chats_router)
 app.include_router(pipelines_router)

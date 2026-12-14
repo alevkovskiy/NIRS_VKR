@@ -85,6 +85,7 @@ class RunSummary(ReadModel):
     branch: str
     commit_sha: str | None
     submission_error: str | None
+    source_event: str | None = None
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None
